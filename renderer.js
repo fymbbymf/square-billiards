@@ -96,22 +96,6 @@ function draw(){
   ctx.setLineDash([]);
   const q=project(cue.x+dx*end,cue.y+dy*end);
   ctx.beginPath();ctx.arc(q.x,q.y,7,0,Math.PI*2);ctx.strokeStyle="#eaffdcaa";ctx.lineWidth=1.5;ctx.stroke();
-  // Tapered cue, drawn behind the cue ball.
-  let back=190;
-  if(dx>0)back=Math.min(back,(cue.x-rail.l-3)/dx);
-  if(dx<0)back=Math.min(back,(rail.r-cue.x-3)/-dx);
-  if(dy>0)back=Math.min(back,(cue.y-rail.t-3)/dy);
-  if(dy<0)back=Math.min(back,(rail.b-cue.y-3)/-dy);
-  if(back>R+14){
-   const tip=project(cue.x-dx*(R+5),cue.y-dy*(R+5));
-   const butt=project(cue.x-dx*back,cue.y-dy*back);
-   const vx=butt.x-tip.x,vy=butt.y-tip.y,l=Math.hypot(vx,vy)||1,nx=-vy/l,ny=vx/l;
-   const wood=ctx.createLinearGradient(tip.x,tip.y,butt.x,butt.y);
-   wood.addColorStop(0,"#f5dc9f");wood.addColorStop(.55,"#cb9658");wood.addColorStop(1,"#70452a");
-   polygon([{x:tip.x+nx*1.7,y:tip.y+ny*1.7},{x:butt.x+nx*5,y:butt.y+ny*5},
-    {x:butt.x-nx*5,y:butt.y-ny*5},{x:tip.x-nx*1.7,y:tip.y-ny*1.7}],wood,"#573d27",.8);
-   pathLine({x:tip.x+nx*1.8,y:tip.y+ny*1.8},{x:tip.x-nx*1.8,y:tip.y-ny*1.8},"#6bbbc2",2);
-  }
  }
  function sphere(b,isCue){
   const p=project(b.x,b.y), depth=clamp((b.y-rail.t)/(rail.b-rail.t),0,1);
@@ -143,4 +127,5 @@ function draw(){
    const p=project(x,y);ctx.beginPath();ctx.arc(p.x,p.y,2.5,0,Math.PI*2);ctx.fillStyle="#f4d49e";ctx.fill();
   }
 }
+
 
