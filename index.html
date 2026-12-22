@@ -7,7 +7,7 @@
 </head>
 <body>
 <main class="shell">
-<header class="top"><div class="brand"><div class="mark">▦</div><div><div class="eyebrow">TABLE SPORTS / 01</div><h1>框線撞球 <small>Square Billiards</small></h1></div></div><div class="actions"><button id="pause" class="ghost">暫停</button><button id="sound" class="ghost">音效：開</button></div></header>
+<header class="top"><div class="brand"><div class="mark">▦</div><div><div class="eyebrow">BILLIARDS CLUB / 01</div><h1>框線撞球 <small>Square Billiards</small></h1></div></div><div class="actions"><button id="pause" class="ghost">暫停</button><button id="sound" class="ghost">音效：開</button></div></header>
 <section class="scoreboard">
 <div class="player active" id="p1"><div class="avatar">01</div><div><div class="muted" id="name1">玩家一</div><strong id="score1">0</strong><span> 分</span></div></div>
 <div class="center"><div class="eyebrow">MATCH</div><b id="remaining">30 顆</b><div class="muted">框內剩餘目標</div></div>
@@ -15,7 +15,7 @@
 </section>
 
 <section class="arena">
-<div class="arenaHead"><div><span class="dot"></span><b>球桌</b> <span class="muted"> / 無落袋</span></div><span class="pill" id="phase">瞄準中</span></div>
+<div class="arenaHead"><div><span class="dot"></span><b>透視球桌</b> <span class="muted"> / 無落袋</span></div><span class="pill" id="phase">瞄準中</span></div>
 <canvas id="table" width="1200" height="740" aria-label="撞球桌，點擊或拖曳設定瞄準方向"></canvas>
 <div class="hint" id="hint" role="status">移動游標瞄準，調整球桌下方的力道後按空白鍵或「擊球」。</div>
 </section>
@@ -29,15 +29,17 @@
 <button id="shoot" class="primary">擊球 <span>↗</span></button>
 </section>
 <section class="settings"><label>遊戲模式 <select id="mode"><option value="local">本機雙人</option><option value="ai" selected>玩家對電腦</option><option value="practice">自由練習</option></select></label><div class="actions"><button id="rules" class="ghost">遊戲規則</button><button id="help" class="ghost">操作教學</button><button id="reset" class="ghost">重新開局</button></div></section>
-<footer>框線撞球 <span>·</span> 30 顆目標球 <span>·</span> 俯視物理球桌</footer>
+<footer>框線撞球 <span>·</span> 30 顆目標球 <span>·</span> 透視物理球桌</footer>
 </main>
 <dialog id="ruleDialog"><h2>遊戲規則</h2><ol><li>用母球撞擊白色目標球。球完全停止後，位於中央方框外的目標球每顆得一分並移除，最後一顆得五分。</li><li>母球未碰到目標球，或停止時位於框內，均為犯規。犯規該桿不計分，對手可在框外自由放置母球。</li><li>每打一桿就換手，得分後也由對手擊球。全部目標球移除後，分數高者獲勝。</li><li>移動或拖曳以瞄準，調整 1–10 級力道後按擊球。球停止後才能出桿。</li></ol><button id="closeRules" class="primary">了解</button></dialog>
 <dialog id="helpDialog"><h2>操作教學</h2><ol><li>在球桌移動游標，或用手指拖曳，讓虛線指向目標球。</li><li>使用球桌下方的滑桿選擇 1 至 10 級力道，按空白鍵或「擊球」出桿。</li><li>按「擊球」出桿。試著讓母球最後停在框外。</li><li>犯規後，輪到的玩家先點選框外空位放置母球。</li></ol><button id="closeHelp" class="primary">開始遊戲</button></dialog><dialog id="pauseDialog"><h2>遊戲暫停</h2><div class="actions"><button id="resume" class="primary">繼續</button><button id="pauseReset" class="ghost">重新開局</button></div></dialog><dialog id="resultDialog">
 <h2 id="resultTitle">比賽結束</h2>
 <p id="resultScore"></p>
 <div class="actions"><button id="resultReset" class="primary">再玩一局</button><button id="resultClose" class="ghost">查看球桌</button></div>
-</dialog><script src="game.js"></script>
+</dialog><script src="renderer.js"></script><script src="game.js"></script>
 </body></html>
+
+
 
 
 

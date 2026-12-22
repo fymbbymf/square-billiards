@@ -24,7 +24,7 @@ function reset(){
  for(let y=box.t+R+4;y<=box.b-R-4&&balls.length<30;y+=2*R+4)
   for(let x=box.l+R+4;x<=box.r-R-4&&balls.length<30;x+=2*R+4)
    if(balls.every(b=>Math.hypot(b.x-x,b.y-y)>2*R+3))balls.push({x,y,vx:0,vy:0});
- angle=0;message("移動游標或觸控球桌以瞄準，再按擊球。");update();
+ angle=0;message("移動游標或拖曳瞄準，調整力道後按空白鍵或「擊球」。");update();
 }
 function message(s){$("hint").textContent=s}
 function bot(){return mode==="ai"&&turn===1}
@@ -163,7 +163,7 @@ function scheduleAI(){
  powerUI();free=false;shoot();
  },650);
 }
-function pos(e){let r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+function pos(e){let r=canvas.getBoundingClientRect();return unproject((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)}
 function aim(e){if(phase!=="aim"||free||bot())return;let p=pos(e);if(Math.hypot(p.x-cue.x,p.y-cue.y)>4)angle=Math.atan2(p.y-cue.y,p.x-cue.x)}
 canvas.addEventListener("pointerdown",e=>{
  if(phase!=="aim"||bot())return;
@@ -173,41 +173,6 @@ canvas.addEventListener("pointerdown",e=>{
 canvas.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"||drag)aim(e)});
 canvas.addEventListener("pointerup",()=>drag=false);
 canvas.addEventListener("pointercancel",()=>drag=false);
-function rect(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill()}
-function draw(){
- ctx.clearRect(0,0,W,H);rect(0,0,W,H,0,"#17272b");
- let wood=ctx.createLinearGradient(0,0,0,H);wood.addColorStop(0,"#51605c");wood.addColorStop(.5,"#354642");wood.addColorStop(1,"#263732");
- rect(12,12,W-24,H-24,21,wood);rect(25,25,W-50,H-50,12,"#142e29");
- let felt=ctx.createRadialGradient(W*.47,H*.38,30,W/2,H/2,W*.56);felt.addColorStop(0,"#267b62");felt.addColorStop(1,"#14503f");
- rect(rail.l,rail.t,rail.r-rail.l,rail.b-rail.t,4,felt);
- ctx.save();ctx.beginPath();ctx.rect(rail.l,rail.t,rail.r-rail.l,rail.b-rail.t);ctx.clip();
- ctx.strokeStyle="#ffffff09";ctx.lineWidth=1;
- for(let x=rail.l;x<rail.r;x+=24){ctx.beginPath();ctx.moveTo(x,rail.t);ctx.lineTo(x,rail.b);ctx.stroke()}
- for(let y=rail.t;y<rail.b;y+=24){ctx.beginPath();ctx.moveTo(rail.l,y);ctx.lineTo(rail.r,y);ctx.stroke()}
- if(free){ctx.fillStyle="#f2ca7920";ctx.fillRect(rail.l,rail.t,rail.r-rail.l,rail.b-rail.t)}
- ctx.fillStyle="#ffffff08";ctx.fillRect(box.l,box.t,box.r-box.l,box.b-box.t);
- ctx.strokeStyle="#f1fff1";ctx.lineWidth=3;ctx.strokeRect(box.l,box.t,box.r-box.l,box.b-box.t);
- ctx.font="600 12px system-ui";ctx.fillStyle="#d6f2df";ctx.textAlign="left";ctx.fillText("TARGET AREA",box.l+2,box.t-10);
- if(phase==="aim"&&!free&&!bot()){
- let dx=Math.cos(angle),dy=Math.sin(angle),end=900;
- // Clip the guide at the first target or cushion.
- if(dx>0)end=Math.min(end,(rail.r-R-cue.x)/dx);if(dx<0)end=Math.min(end,(rail.l+R-cue.x)/dx);
- if(dy>0)end=Math.min(end,(rail.b-R-cue.y)/dy);if(dy<0)end=Math.min(end,(rail.t+R-cue.y)/dy);
- for(const b of balls){let x=b.x-cue.x,y=b.y-cue.y,t=x*dx+y*dy,per=x*x+y*y-t*t;if(t>0&&per<4*R*R){let v=t-Math.sqrt(4*R*R-per);if(v>0)end=Math.min(end,v)}}
- ctx.setLineDash([7,7]);ctx.strokeStyle="#e2ffe8a8";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cue.x,cue.y);ctx.lineTo(cue.x+dx*end,cue.y+dy*end);ctx.stroke();ctx.setLineDash([]);
- ctx.beginPath();ctx.arc(cue.x+dx*end,cue.y+dy*end,R,0,Math.PI*2);ctx.strokeStyle="#d9ffe3";ctx.stroke();
- }
- function ball(b,isCue){
- ctx.beginPath();ctx.ellipse(b.x+2,b.y+4,R+1,R*.85,0,0,Math.PI*2);ctx.fillStyle="#09261d80";ctx.fill();
- let g=ctx.createRadialGradient(b.x-3,b.y-4,1,b.x,b.y,R);
- g.addColorStop(0,isCue?"#fff4cb":"#ffffff");g.addColorStop(.6,isCue?"#f2c468":"#e9f0e7");g.addColorStop(1,isCue?"#b67a29":"#a6b9a9");
- ctx.beginPath();ctx.arc(b.x,b.y,R,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
- }
- balls.forEach(b=>ball(b,false));ball(cue,true);ctx.restore();
- ctx.fillStyle="#c1c7aa";
- for(let x=140;x<W-100;x+=120){for(let y of [24,H-24]){ctx.beginPath();ctx.moveTo(x,y-3);ctx.lineTo(x+3,y);ctx.lineTo(x,y+3);ctx.lineTo(x-3,y);ctx.fill()}}
- for(let y=140;y<H-90;y+=120)for(let x of [24,W-24]){ctx.beginPath();ctx.arc(x,y,2.5,0,Math.PI*2);ctx.fill()}
-}
 function frame(t){
  let elapsed=last?Math.min(.05,(t-last)/1000):0;last=t;
  if(phase==="moving"&&!paused){
@@ -243,5 +208,7 @@ try{sound=localStorage.getItem("squareBilliardsSound")!=="off"}catch(e){}
 $("sound").textContent="音效："+(sound?"開":"關");
 $("sound").addEventListener("click",()=>{try{localStorage.setItem("squareBilliardsSound",sound?"on":"off")}catch(e){}});
 powerUI();reset();requestAnimationFrame(frame);
+
+
 
 
