@@ -1,13 +1,15 @@
 "use strict";
 // Perspective projection maps the simulation plane onto the rendered table.
+const view={top:51,bottom:88,scale:.945,far:.74};
 function project(x,y){
- const t=(y-rail.t)/(rail.b-rail.t), den=1-.28*t;
- return {x:W/2+(x-W/2)*.92*.72/den,y:82+566*.72*t/den};
+ const t=(y-rail.t)/(rail.b-rail.t), scale=view.far/(1-(1-view.far)*t);
+ return {x:W/2+(x-W/2)*view.scale*scale,y:view.top+(H-view.top-view.bottom)*scale*t};
 }
 function unproject(x,y){
- const u=(y-82)/566, t=u/(.72+.28*u), den=1-.28*t;
- return {x:W/2+(x-W/2)*den/(.92*.72),y:rail.t+t*(rail.b-rail.t)};
+ const u=(y-view.top)/(H-view.top-view.bottom), scale=view.far+(1-view.far)*u;
+ return {x:W/2+(x-W/2)/(view.scale*scale),y:rail.t+u*(rail.b-rail.t)/scale};
 }
+function ballRadius(y){return R*(.86+.24*clamp((y-rail.t)/(rail.b-rail.t),0,1))}
 function polygon(points,fill,stroke,width=1){
  ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
  for(const p of points.slice(1))ctx.lineTo(p.x,p.y);
@@ -16,116 +18,165 @@ function polygon(points,fill,stroke,width=1){
  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}
 }
 function corners(l,t,r,b){return [project(l,t),project(r,t),project(r,b),project(l,b)]}
+let zoneOutline;
+function updateZoneDisplay(){
+ zoneOutline=zone.points.map(p=>project(p.x,p.y));
+ $("zoneName").textContent=zone.shape.name;
+ const scale=2/Math.max(zone.r-zone.l,zone.b-zone.t);
+ const cx=(zone.l+zone.r)/2,cy=(zone.t+zone.b)/2;
+ $("zoneIcon").setAttribute("points",zone.points.map(p=>
+  (p.x-cx)*scale+","+(p.y-cy)*scale).join(" "));
+}
 function pathLine(a,b,color,width=1){
  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
 }
 let sceneCache=null;
 function makeScene(){
- const layer=document.createElement("canvas");layer.width=W;layer.height=H;
-
- paintScene(layer.getContext("2d"));
+ // Keep table units independent of monitor density and pointer coordinates.
+ const scale=window.devicePixelRatio>1?2:1.5;
+ const layer=document.createElement("canvas");
+ layer.width=canvas.width=Math.round(W*scale);
+ layer.height=canvas.height=Math.round(H*scale);
+ ctx.setTransform(scale,0,0,scale,0,0);
+ const g=layer.getContext("2d");
+ g.scale(scale,scale);paintTable(g);
  return layer;
 }
-function paintScene(g){
- const bg=g.createRadialGradient(W*.48,H*.35,40,W*.5,H*.45,W*.7);
- bg.addColorStop(0,"#354b43");bg.addColorStop(.55,"#1b2c29");bg.addColorStop(1,"#101c20");
- g.fillStyle=bg;g.fillRect(0,0,W,H);
- // Quiet floorboards and grain, visible around the table.
- for(let i=0;i<19;i++){
-  const x=i*82-170;
-  g.beginPath();g.moveTo(W/2+(x-W/2)*.72,0);g.lineTo(x,H);
-  g.strokeStyle="rgba(197,180,143,.10)";g.lineWidth=1;g.stroke();
-  for(let j=0;j<5;j++){
-   g.beginPath();g.moveTo(W/2+(x+j*12-W/2)*.72,0);
-   g.lineTo(x+j*12+Math.sin(i*3+j)*8,H);
-   g.strokeStyle="rgba(170,151,112,.035)";g.stroke();
+// Project the full footprint so a round bumper follows the perspective of the felt.
+function obstacleOutline(o,inset=0,lift=0){
+ const w=o.hx-inset,h=o.hy-inset;
+ const points=[];
+ if(o.type==="rect")points.push(...corners(o.x-w,o.y-h,o.x+w,o.y+h));
+ else{
+  for(let i=0;i<64;i++){
+   const a=i*Math.PI/32;
+   points.push(project(o.x+Math.cos(a)*w,o.y+Math.sin(a)*h));
   }
+ }
+ if(lift)for(const p of points)p.y-=lift;
+ return points;
+}
+function drawBumper(o,invalid=false){
+ const circle=o.type==="circle",depth=ballRadius(o.y)*.43;
+ const p=project(o.x,o.y);
+ const top=project(o.x-o.hx,o.y-o.hy),bottom=project(o.x+o.hx,o.y+o.hy);
+ const base=obstacleOutline(o);
+ ctx.save();
+ if(invalid)ctx.globalAlpha=.68;
+ ctx.shadowBlur=9;ctx.shadowOffsetY=4;ctx.shadowColor="#05190ba6";
+ polygon(base,circle?"#102d49":"#57251d","#14231a",2);
+ ctx.shadowColor="transparent";
+ const g=ctx.createLinearGradient(top.x,top.y,bottom.x,bottom.y);
+ const palette=invalid?["#ff927b","#db3027","#7a191c"]:circle?["#85d7f9","#347fc0","#21477e"]:["#ffa874","#d96743","#933929"];
+ g.addColorStop(0,palette[0]);g.addColorStop(.48,palette[1]);g.addColorStop(1,palette[2]);
+ polygon(obstacleOutline(o,0,depth),g,invalid?"#ff3e37":"#f8d49e",2.4);
+ polygon(obstacleOutline(o,4,depth),null,"#18111261",1.6);
+ polygon(obstacleOutline(o,5.5,depth),null,"#fffde347",1);
+ // Small brass fastener on the top face.
+ ctx.beginPath();ctx.arc(p.x,p.y-depth,3,0,Math.PI*2);ctx.fillStyle="#ffe3a5";ctx.fill();
+ ctx.lineWidth=1.3;ctx.strokeStyle="#483e2c99";ctx.stroke();
+ ctx.restore();
+}
+function drawObstacleSelection(o,invalid){
+ ctx.save();
+ const scale=W/canvas.getBoundingClientRect().width;
+ ctx.setLineDash([5*scale,3*scale]);
+ polygon(obstacleOutline(o,-3),null,invalid?"#ffb1a1":"#eaffed",1.5*scale);
+ ctx.setLineDash([]);
+ if(!bot())for(const h of obstacleHandles(o)){
+  ctx.beginPath();ctx.arc(h.x,h.y,4.5*scale,0,Math.PI*2);
+  ctx.fillStyle="#ffffff";ctx.fill();
+  ctx.lineWidth=1.5*scale;ctx.strokeStyle=invalid?"#ae281f":"#143e35";ctx.stroke();
+ }
+ ctx.restore();
+}
+// Bake the curved reflections of two overhead softboxes into each ball finish.
+const ballSprites=new Map();
+function ballSprite(kind){
+ if(ballSprites.has(kind))return ballSprites.get(kind);
+ const sprite=document.createElement("canvas");
+ sprite.width=sprite.height=96;
+ const g=sprite.getContext("2d"),image=g.createImageData(96,96);
+ const paint={white:[250,250,242],gold:[255,185,33],red:[241,32,39]}[kind];
+ for(let i=0;i<96*96;i++){
+  const x=(i%96-47.5)/47,y=(Math.floor(i/96)-47.5)/47;
+  const d=x*x+y*y;
+  if(d>1)continue;
+  const z=Math.sqrt(1-d),diffuse=Math.max(0,.72*z-.28*x-.62*y);
+  const light=.34+.76*diffuse;
+  const bounce=Math.max(0,y)*z;
+  const rimLight=(1-z)**3;
+  // Convex mirror coordinates warp the lamp edges naturally near the limb.
+  const u=2*x*z,v=2*y*z;
+  const lamp=z>.56 && Math.abs(v+.72-u*.15)<.108 && Math.abs(u+.34)<.34;
+  const reflection=z>.56 && Math.abs(v+.43+u*.42)<.075 && Math.abs(u-.46)<.2;
+  const sheen=78*Math.max(0,z*.8-x*.32-y*.5)**14+rimLight*94;
+  for(let c=0;c<3;c++){
+   const base=paint[c]*light+bounce*[5,58,43][c]+sheen;
+   image.data[i*4+c]=lamp?255:reflection?base*.38+155:base;
+  }
+  image.data[i*4+3]=Math.min(255,(1-Math.sqrt(d))*47*255);
+ }
+ g.putImageData(image,0,0);
+ if(kind==="red"){
+  g.beginPath();g.moveTo(29,48);g.lineTo(67,48);g.moveTo(48,29);g.lineTo(48,67);
+  g.strokeStyle="#fffbe7";g.lineWidth=9;g.lineCap="round";g.stroke();
+ }
+ ballSprites.set(kind,sprite);
+ return sprite;
+}
+function drawBalls(){
+ const items=[cue,...balls].sort((a,b)=>a.y-b.y).map(b=>({
+  b,p:project(b.x,b.y),r:ballRadius(b.y)
+ }));
+ // Cast all shadows before painting any balls, so neighbours don't darken
+ // each other's top surfaces during the break.
+ for(const {p,r} of items){
+  const dx=(p.x-W/2)/W;
+  ctx.save();ctx.translate(p.x+dx*r*.85,p.y+r*.64);ctx.scale(r*1.7,r*1.02);
+  const shadow=colorRamp(ctx.createRadialGradient(0,0,0,0,0,1),["#001a11e0","#001a11a0","#0324173e","#00291800"]);
+  ctx.fillStyle=shadow;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+ for(const {b,p,r} of items){
+  if(b===cue&&phase==="aim"){
+   ctx.beginPath();ctx.arc(p.x,p.y,r+4.2,0,Math.PI*2);
+   ctx.strokeStyle="#ffe693e0";ctx.lineWidth=1.55;ctx.stroke();
+  }
+  const sprite=ballSprite(b===cue?"gold":b.red?"red":"white");
+  ctx.drawImage(sprite,p.x-r,p.y-r,r*2,r*2);
  }
 }
 function draw(){
  if(!sceneCache)sceneCache=makeScene();
- ctx.clearRect(0,0,W,H);ctx.drawImage(sceneCache,0,0);
- const outer=corners(rail.l-29,rail.t-29,rail.r+29,rail.b+29);
- // Raised wooden table body and soft floor shadow.
- ctx.save();ctx.shadowColor="#050e0caa";ctx.shadowBlur=28;ctx.shadowOffsetY=18;
- polygon(outer.map(p=>({x:p.x,y:p.y+19})),"#35251d");ctx.restore();
- polygon([outer[3],outer[2],{x:outer[2].x,y:outer[2].y+19},{x:outer[3].x,y:outer[3].y+19}],"#503728","#30241d",2);
- const wood=ctx.createLinearGradient(0,45,0,H-65);
- wood.addColorStop(0,"#bb8954");wood.addColorStop(.28,"#865530");wood.addColorStop(.72,"#b17a45");wood.addColorStop(1,"#d4a36b");
- polygon(outer,wood,"#e6bb82",2);
- ctx.save();ctx.beginPath();ctx.moveTo(outer[0].x,outer[0].y);for(const p of outer.slice(1))ctx.lineTo(p.x,p.y);ctx.closePath();ctx.clip();
- // Fine wood grain follows each rail.
- for(let i=0;i<110;i++){
-  const y=42+i*6;
-  ctx.beginPath();ctx.moveTo(0,y);
-  ctx.bezierCurveTo(W*.3,y+Math.sin(i)*5,W*.65,y-4,W,y+Math.cos(i)*4);
-  ctx.strokeStyle=i%3===0?"#442b1d20":"#ffe2ae18";ctx.lineWidth=1;ctx.stroke();
- }
- for(let i=0;i<22;i++){
-  const a=corners(rail.l-28+i,rail.t-28,rail.r+28-i,rail.b+28);
-  pathLine(a[0],a[3],"#52352035",.8);pathLine(a[1],a[2],"#52352035",.8);
- }
+ ctx.drawImage(sceneCache,0,0,W,H);
+ const felt=rim(0);
+ ctx.save();outline(ctx,felt);ctx.clip();
+ if(free&&!bot())polygon(felt,"#efc96c20");
+ ctx.save();ctx.lineJoin="round";
+ polygon(zoneOutline,"#e7ffe811","#0a4a2b5e",5);
+ polygon(zoneOutline,null,"#f2fff3",2.65);
  ctx.restore();
- polygon(corners(rail.l-7,rail.t-7,rail.r+7,rail.b+7),"#153e32","#e1a96c",2);
- const cloth=ctx.createRadialGradient(W*.48,230,30,W*.5,340,600);
- cloth.addColorStop(0,"#329b68");cloth.addColorStop(.58,"#19784f");cloth.addColorStop(1,"#10503c");
- const felt=corners(rail.l,rail.t,rail.r,rail.b);
- polygon(felt,cloth,"#69bd88",2);
- ctx.save();ctx.beginPath();ctx.moveTo(felt[0].x,felt[0].y);for(const p of felt.slice(1))ctx.lineTo(p.x,p.y);ctx.closePath();ctx.clip();
- // Subtle woven cloth texture, kept stationary on the table.
- for(let y=75;y<655;y+=3){
-  pathLine({x:60,y},{x:1140,y},"#d8ffe309",.7);
- }
- if(free)polygon(felt,"#efc96c20");
- polygon(corners(box.l,box.t,box.r,box.b),"#dbffe512","#e9fff0",2.6);
- const label=project(box.l,box.t);
- ctx.font="600 11px system-ui";ctx.textAlign="left";ctx.fillStyle="#d9ffe0bb";ctx.fillText("得分區",label.x,label.y-8);
- if(phase==="aim"&&!free&&!bot()){
-  const dx=Math.cos(angle),dy=Math.sin(angle);
-  let end=2000;
-  if(dx>0)end=Math.min(end,(rail.r-R-cue.x)/dx);
-  if(dx<0)end=Math.min(end,(rail.l+R-cue.x)/dx);
-  if(dy>0)end=Math.min(end,(rail.b-R-cue.y)/dy);
-  if(dy<0)end=Math.min(end,(rail.t+R-cue.y)/dy);
-  for(const b of balls){
-   const x=b.x-cue.x,y=b.y-cue.y,t=x*dx+y*dy,per=x*x+y*y-t*t;
-   if(t>0&&per<4*R*R){const v=t-Math.sqrt(4*R*R-per);if(v>0)end=Math.min(end,v)}
+ for(const o of obstacles)if(o!==obstacleDrag?.original)drawBumper(o);
+ if(obstacleDrag)drawBumper(obstacleDrag.preview,!!obstacleDrag.error);
+ else if(mode!=="practice"&&selectedObstacle)drawBumper(selectedObstacle);
+ if(phase==="aim"&&!obstacleTool&&(bot()?aiPlan:!free)){
+  const contact=bot()?aiPlan.contact:traceAim(cue,Math.cos(angle),Math.sin(angle));
+  const pivot=bot()?aiPlan.pivot:null;
+  const p=project(cue.x,cue.y),q=project(contact.x,contact.y);
+  const via=pivot?project(pivot.x,pivot.y):null;
+  const guide=ctx.createLinearGradient(p.x,p.y,q.x,q.y);
+  guide.addColorStop(0,"#ffffe39c");guide.addColorStop(1,"#ffffffec");
+  for(const [start,end] of via?[[p,via],[via,q]]:[[p,q]]){
+   pathLine(start,end,"#12442655",3.3);
+   ctx.setLineDash([10,6]);pathLine(start,end,guide,1.9);ctx.setLineDash([]);
   }
-  ctx.setLineDash([7,7]);
-  pathLine(project(cue.x,cue.y),project(cue.x+dx*end,cue.y+dy*end),"#e6ffe4b0",2);
-  ctx.setLineDash([]);
-  const q=project(cue.x+dx*end,cue.y+dy*end);
-  ctx.beginPath();ctx.arc(q.x,q.y,7,0,Math.PI*2);ctx.strokeStyle="#eaffdcaa";ctx.lineWidth=1.5;ctx.stroke();
+  ctx.beginPath();ctx.arc(q.x,q.y,ballRadius(contact.y),0,Math.PI*2);
+  ctx.fillStyle="#ecffed35";ctx.fill();ctx.strokeStyle="#ffffffce";ctx.lineWidth=1.65;ctx.stroke();
  }
- function sphere(b,isCue){
-  const p=project(b.x,b.y), depth=clamp((b.y-rail.t)/(rail.b-rail.t),0,1);
-  const r=R*(.86+.24*depth);
-  ctx.beginPath();ctx.ellipse(p.x+2,p.y+r*.65,r*1.25,r*.48,0,0,Math.PI*2);
-  ctx.fillStyle="#07241970";ctx.fill();
-  const g=ctx.createRadialGradient(p.x-r*.38,p.y-r*.46,r*.06,p.x+r*.12,p.y+r*.15,r*1.18);
-  g.addColorStop(0,isCue?"#fff9d6":"#ffffff");
-  g.addColorStop(.43,isCue?"#f6d77c":"#f6f8ef");
-  g.addColorStop(.8,isCue?"#c79635":"#c5d1c4");
-  g.addColorStop(1,isCue?"#79531d":"#82998a");
-  ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
-  ctx.beginPath();ctx.ellipse(p.x-r*.31,p.y-r*.43,r*.27,r*.13,-.4,0,Math.PI*2);ctx.fillStyle="#ffffff9c";ctx.fill();
-  if(isCue&&phase==="aim"){
-   ctx.beginPath();ctx.arc(p.x,p.y,r+3,0,Math.PI*2);ctx.strokeStyle="#f7d780a0";ctx.lineWidth=1.5;ctx.stroke();
-  }
- }
- [...balls.map(b=>({b,c:false})),{b:cue,c:true}].sort((a,b)=>a.b.y-b.b.y).forEach(v=>sphere(v.b,v.c));
+ drawBalls();
  ctx.restore();
- // Inlaid rail markers.
- for(let x=rail.l+130;x<rail.r-80;x+=140){
-  for(const y of [rail.t-17,rail.b+17]){
-   const p=project(x,y),s=3;
-   polygon([{x:p.x,y:p.y-s},{x:p.x+s,y:p.y},{x:p.x,y:p.y+s},{x:p.x-s,y:p.y}],"#f4d49e","#704928",.8);
-  }
- }
- for(let y=rail.t+110;y<rail.b-70;y+=125)
-  for(const x of [rail.l-17,rail.r+17]){
-   const p=project(x,y);ctx.beginPath();ctx.arc(p.x,p.y,2.5,0,Math.PI*2);ctx.fillStyle="#f4d49e";ctx.fill();
-  }
+ const selection=obstacleDrag?.preview||selectedObstacle;
+ if(selection)drawObstacleSelection(selection,!!obstacleDrag?.error);
 }
 
 

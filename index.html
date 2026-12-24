@@ -3,40 +3,147 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>框線撞球 · Square Billiards</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
+<audio id="bgm" src="cafe-by-the-cue-ball.m4a" preload="auto"></audio>
 <main class="shell">
-<header class="top"><div class="brand"><div class="mark">▦</div><div><div class="eyebrow">BILLIARDS CLUB / 01</div><h1>框線撞球 <small>Square Billiards</small></h1></div></div><div class="actions"><button id="pause" class="ghost">暫停</button><button id="sound" class="ghost">音效：開</button></div></header>
-<section class="scoreboard">
-<div class="player active" id="p1"><div class="avatar">01</div><div><div class="muted" id="name1">玩家一</div><strong id="score1">0</strong><span> 分</span></div></div>
-<div class="center"><div class="eyebrow">MATCH</div><b id="remaining">30 顆</b><div class="muted">框內剩餘目標</div></div>
-<div class="player right" id="p2"><div class="avatar">02</div><div><div class="muted" id="name2">電腦</div><strong id="score2">0</strong><span> 分</span></div></div>
+<header class="top">
+<div class="brand">
+<svg class="mark" viewBox="0 0 56 56" aria-hidden="true">
+ <defs><linearGradient id="brass" x2=".6" y2="1"><stop stop-color="#fff2c1"/><stop offset=".55" stop-color="#f1c075"/><stop offset="1" stop-color="#a96632"/></linearGradient></defs>
+ <path d="M23 8Q28 0 33 8L52 41Q56 49 47 49H9Q0 49 4 41Z" fill="#102b25" stroke="url(#brass)" stroke-width="3"/>
+ <circle cx="28" cy="22" r="7" fill="url(#brass)"/><circle cx="20" cy="36" r="7" fill="#f6f7e9"/><circle cx="36" cy="36" r="7" fill="#e94b43"/>
+ <path d="M32 36h8m-4-4v8" stroke="white" stroke-width="2"/>
+</svg>
+<div><h1>框線撞球</h1><div class="eyebrow">SQUARE BILLIARDS</div></div>
+</div>
+<section class="scoreboard" aria-label="計分板">
+<div class="player active" id="p1"><div class="avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg></div><div><div class="muted" id="name1">玩家一</div><strong id="score1">0</strong><span> 分</span></div></div>
+<div class="center">
+<div class="zoneBadge"><svg viewBox="-1.2 -1.2 2.4 2.4" aria-hidden="true"><polygon id="zoneIcon"/></svg><span id="zoneName"></span></div>
+<b id="remaining"></b>
+<div class="ballCounts"><span>白球 <span id="whiteCount"></span></span><span class="redStat">紅球 <span id="redCount"></span></span></div>
+</div>
+<div class="player right" id="p2"><div class="avatar">
+ <svg class="botIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 3v4m-1-4h2M2 12v3m20-3v3M9 12v2m6-2v2m-5 3h4"/></svg>
+ <svg class="humanIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>
+</div><div><div class="muted" id="name2">電腦</div><strong id="score2">0</strong><span> 分</span></div></div>
 </section>
+<div class="actions">
+<button id="pause" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></svg>暫停</button>
+<button id="music" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/><path class="quiet" d="M3 3l18 18"/></svg><span id="musicLabel">音樂：開</span></button>
+<button id="sound" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="waves" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="quiet" d="m16 9 6 6m0-6-6 6"/></svg><span id="soundLabel">音效：開</span></button>
+</div>
+</header>
 
 <section class="arena">
-<div class="arenaHead"><div><span class="dot"></span><b>透視球桌</b> <span class="muted"> / 無落袋</span></div><span class="pill" id="phase">瞄準中</span></div>
-<canvas id="table" width="1200" height="740" aria-label="撞球桌，點擊或拖曳設定瞄準方向"></canvas>
-<div class="hint" id="hint" role="status">移動游標瞄準，調整球桌下方的力道後按空白鍵或「擊球」。</div>
+<div class="arenaHead">
+<div id="tableLabel"><span class="dot"></span><b>透視球桌</b> <span class="muted"> / 無落袋</span></div>
+<div id="redRule" hidden>紅球 1 分＋再打一桿</div>
+<span class="pill" id="phase">開局設置</span>
+</div>
+<div class="tableStage">
+<canvas id="table" width="1280" height="790" aria-label="撞球桌，點擊或拖曳設定瞄準方向"></canvas>
+<div id="diceCard" class="tableMenu setupCard" role="group" aria-labelledby="diceTitle" hidden>
+<h2 id="diceTitle" class="menuTitle" aria-live="polite">擲骰決定先手</h2>
+<div id="dicePair">
+<div class="dicePlayer"><span class="die" id="die0" role="img"></span><b id="dieName0"></b></div>
+<span class="versus">VS</span>
+<div class="dicePlayer"><span class="die" id="die1" role="img"></span><b id="dieName1"></b></div>
+</div>
+<button class="primary" id="rollDice">擲骰子</button>
+<p id="diceResult" hidden></p>
+</div>
+<div id="setup" class="tableMenu" role="group" aria-labelledby="setupTitle" hidden>
+<div class="setupCard">
+<h2 id="setupTitle" class="menuTitle">開局障礙物</h2>
+<div class="setupChoices">
+<button class="ghost shape" id="rectTool"><span class="chip block" aria-hidden="true"></span>方塊</button>
+<button class="ghost shape" id="circleTool"><span class="chip round" aria-hidden="true"></span>圓形</button>
+<button class="ghost shape" id="skipSetup"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6 18.4 18.4"/></svg>不設置</button>
+<button class="ghost shape" id="removeTool"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h16M7 20l-4-4a2 2 0 0 1 0-3l10-10a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-9 9M7 9l8 8"/></svg>拆除障礙物</button>
+</div>
+</div>
+</div>
+</div>
+<div class="hint" id="hint" role="status">雙方各擲一顆骰子，點數高的先設置、先開球。</div>
 </section>
 
 <section class="controls powerControls">
+<div id="matchSetup" hidden>
+<div class="labelrow">開局設置 <b id="setupCount"></b></div>
+<div id="setupOrder" aria-label="設置順序" hidden>
+<span id="step0"></span><span id="step1"></span><span id="step2"></span><span id="step3"></span>
+</div>
+<p id="openingInfo"></p>
+</div>
+<button id="openSetup" class="ghost" aria-controls="setup" hidden>障礙物選單<span id="obstacleCount" aria-live="polite">0 個</span></button>
+<div id="editActions" hidden>
+<div id="toolTitle" class="labelrow"></div>
+<p id="toolHint"></p>
+<div class="toolRow">
+<button class="ghost" id="removeObstacle" disabled>刪除選取</button>
+<button class="ghost" id="clearObstacles" disabled>全部清除</button>
+</div>
+</div>
+<div id="shotControls">
 <div class="power">
 <div class="labelrow"><label for="power">擊球力道</label><b id="level" aria-live="polite">第 5 級</b></div>
+<div class="meter">
+<div class="segments" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <input id="power" aria-label="擊球力道級數" type="range" min="1" max="10" step="1" value="5">
+</div>
 <div class="scale"><span>1 · 輕</span><span>10 · 強</span></div>
 </div>
-<button id="shoot" class="primary">擊球 <span>↗</span></button>
+<button id="shoot" class="primary">擊球 <kbd>空白鍵</kbd></button>
+</div>
 </section>
-<section class="settings"><label>遊戲模式 <select id="mode"><option value="local">本機雙人</option><option value="ai" selected>玩家對電腦</option><option value="practice">自由練習</option></select></label><div class="actions"><button id="rules" class="ghost">遊戲規則</button><button id="help" class="ghost">操作教學</button><button id="reset" class="ghost">重新開局</button></div></section>
-<footer>框線撞球 <span>·</span> 30 顆目標球 <span>·</span> 透視物理球桌</footer>
+<section class="settings"><label>遊戲模式 <select id="mode"><option value="local">本機雙人</option><option value="ai" selected>玩家對電腦</option><option value="practice">自由練習</option></select></label>
+<div class="actions">
+<button id="rules" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>遊戲規則</button>
+<button id="help" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.2c-1 .8-2 1-2 2.7M12 17h.01"/></svg>操作教學</button>
+<button id="reset" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7"/></svg>重新開局</button>
+</div></section>
+<footer>
+<div class="labelrow">計分方式 <span>開局 <b id="initialCount"></b> 顆</span></div>
+<div class="points"><span>白球</span><b>1 分</b></div>
+<div class="points red"><span>紅球</span><b>1 分＋再打一桿</b></div>
+<div class="points last"><span>最後一顆</span><b>5 分</b></div>
+</footer>
 </main>
-<dialog id="ruleDialog"><h2>遊戲規則</h2><ol><li>用母球撞擊白色目標球。球完全停止後，位於中央方框外的目標球每顆得一分並移除，最後一顆得五分。</li><li>母球未碰到目標球，或停止時位於框內，均為犯規。犯規該桿不計分，對手可在框外自由放置母球。</li><li>每打一桿就換手，得分後也由對手擊球。全部目標球移除後，分數高者獲勝。</li><li>移動或拖曳以瞄準，調整 1–10 級力道後按擊球。球停止後才能出桿。</li></ol><button id="closeRules" class="primary">了解</button></dialog>
-<dialog id="helpDialog"><h2>操作教學</h2><ol><li>在球桌移動游標，或用手指拖曳，讓虛線指向目標球。</li><li>使用球桌下方的滑桿選擇 1 至 10 級力道，按空白鍵或「擊球」出桿。</li><li>按「擊球」出桿。試著讓母球最後停在框外。</li><li>犯規後，輪到的玩家先點選框外空位放置母球。</li></ol><button id="closeHelp" class="primary">開始遊戲</button></dialog><dialog id="pauseDialog"><h2>遊戲暫停</h2><div class="actions"><button id="resume" class="primary">繼續</button><button id="pauseReset" class="ghost">重新開局</button></div></dialog><dialog id="resultDialog">
+<dialog id="ruleDialog"><h2>遊戲規則</h2><ol>
+<li>每局隨機抽選一種幾何白框，框內隨機擺放 30 至 40 顆目標球。球心壓線算在框內。</li>
+<li>對戰時雙方各擲一顆骰子，同點自動重擲。點數高的一方先設置，四次設置結束後由該方開球。</li>
+<li>雙方交替設置，各有兩次機會。每次可放置一個障礙物、拆除一個障礙物，或跳過這次機會。</li>
+<li>每桿開始時重新抽選紅球，最多 3 顆。真人玩家每顆抽中機率為 5%，電腦為 10%。</li>
+<li>電腦會切打最外側的球，同層優先選紅球。出桿前會依距離、切球角度和母球預計停點調整力道，力道表會顯示選定的級數。</li>
+<li>球停穩後，球心在框外的紅球和白球每顆都得 1 分並移除。最後一顆另加 4 分，共得 5 分。</li>
+<li>每桿換手。若有紅球停在框外且未犯規，原擊球者可再打一桿。同一桿打出多顆紅球也只加打一桿。</li>
+<li>母球沒碰到任何目標球或停在框內即犯規，該桿不計分也不加打，對手可在框外自由置球。</li>
+<li>全部目標球移除後比賽結束，分數高者獲勝。</li>
+</ol><button id="closeRules" class="primary">了解</button></dialog>
+<dialog id="helpDialog"><h2>操作教學</h2><ol>
+<li>按「擲骰子」決定先手。雙方依序各設置兩次，選「不設置」只跳過當次機會。</li>
+<li>選「方塊」或「圓形」，在白框外拖曳調整大小，放開即放置並換手。點一下可使用預設大小。拖曳時按 Esc 可取消，不消耗機會。</li>
+<li>要改選工具可按「障礙物選單」。選「拆除障礙物」後，點一下目標就會立即拆除並換手。點到空白處不消耗機會。自由練習免擲骰，可自由編輯。</li>
+<li>移動滑鼠或用手指拖曳瞄準。點選或拖曳力道表選擇 1 至 10 級力道，按空白鍵或「擊球」出桿。</li>
+<li>球碰到障礙物會反彈。犯規後，輪到的玩家先點選框外空位放置母球。</li>
+</ol><button id="closeHelp" class="primary">了解</button></dialog><dialog id="pauseDialog"><h2>遊戲暫停</h2><div class="actions"><button id="resume" class="primary">繼續</button><button id="pauseReset" class="ghost">重新開局</button></div></dialog><dialog id="resultDialog">
 <h2 id="resultTitle">比賽結束</h2>
 <p id="resultScore"></p>
+<p id="resultShot" class="muted"></p>
 <div class="actions"><button id="resultReset" class="primary">再玩一局</button><button id="resultClose" class="ghost">查看球桌</button></div>
-</dialog><script src="renderer.js?v=2"></script><script src="game.js"></script>
+</dialog>
+<script src="obstacle-geometry.js"></script>
+<script src="scoring-zone.js?v=12"></script>
+<script src="obstacle-editor.js?v=8"></script>
+<script src="opening.js?v=9"></script>
+<script src="table-art.js"></script>
+<script src="renderer.js?v=12"></script>
+<script src="game-audio.js?v=16"></script>
+<script src="computer-player.js?v=13"></script>
+<script src="game.js?v=14"></script>
 </body></html>
 
 
